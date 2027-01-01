@@ -5,9 +5,11 @@
 // (a person's press is no typing that resizes first: it is encoded on the grid shown), and the mouse merely moving goes
 // out only from the page that drives the size. For a person who only watches nothing goes to the program: no mouse
 // reports, no field under a finger; the wheel and fingers scroll the page's own scrollback, or pan a screen larger
-// than its box.
+// than its box. An OSC 8 hyperlink opens on click; while the program tracks the mouse, Ctrl or Cmd must be held so a
+// plain click still reaches vim or tmux. Hover shows the URI and highlights every cell of that URI.
 
 import type { MouseInput, VtTerminal } from "./ghostty.ts";
+import { openHyperlink } from "./hyperlink.ts";
 import type { Screen } from "./screen.ts";
 
 /** How a person with Use reaches the program: the hidden field, and how input goes out. */
@@ -84,6 +86,8 @@ export class PointerInput {
 		this.#on("pointermove", (event) => this.#move(event as PointerEvent));
 		this.#on("pointerup", (event) => this.#up(event as PointerEvent));
 		this.#on("pointercancel", () => this.#cancel());
+		this.#on("pointerleave", () => this.#sink.screen.hover(undefined));
+		this.#on("click", (event) => this.#click(event as MouseEvent));
 		this.#on("contextmenu", (event) => this.#contextMenu(event as PointerEvent));
 		this.#on("wheel", (event) => {
 			const wheel = event as WheelEvent;
@@ -197,7 +201,11 @@ export class PointerInput {
 			this.#touchDown(event);
 			return;
 		}
-		if (event.shiftKey || this.#sink.input.kind !== "act" || this.#sink.vt()?.mouseTracking() !== true) return;
+		if (event.shiftKey) return;
+		// A program tracking the mouse gets the press, unless Ctrl/Cmd is held over a link: then the click opens it
+		// (Ghostty: Ctrl/Cmd, and Shift is already the selection override). Without tracking, a click opens the link.
+		if (this.#opensLink(event) || this.#sink.input.kind !== "act" || this.#sink.vt()?.mouseTracking() !== true)
+			return;
 		const button = (["left", "middle", "right"] as const)[event.button];
 		if (button === undefined) return;
 		// No text selection while the program has the mouse.
@@ -245,6 +253,8 @@ export class PointerInput {
 
 	#move(event: PointerEvent): void {
 		if (event.pointerType !== "touch") {
+			this.#hover(event);
+			if (this.#opensLink(event) && this.#pressed === undefined) return;
 			this.#mouse({ action: "motion", ...(this.#pressed === undefined ? {} : { button: this.#pressed }) }, event);
 			return;
 		}
@@ -290,6 +300,39 @@ export class PointerInput {
 		if (this.#touch?.longPressed !== true) this.#endMenu();
 		this.#pressed = undefined;
 		this.#touch = undefined;
+		this.#sink.screen.hover(undefined);
+	}
+
+	/** Shows the URI of the link under the pointer, and highlights every cell of that URI. */
+	#hover(event: PointerEvent): void {
+		const href = this.#sink.screen.hrefAt(event.clientX, event.clientY);
+		this.#sink.screen.hover(href);
+		this.#area.style.cursor = href === undefined ? "" : "pointer";
+	}
+
+	/**
+	 * Opens the link under a click. A drag that selected text does not. While the program tracks the mouse, Ctrl or
+	 * Cmd must be held, so a plain click still reaches vim or tmux.
+	 */
+	#click(event: MouseEvent): void {
+		if (event.button !== 0 || event.shiftKey || this.#sink.selected()) return;
+		if (!this.#opensLink(event)) return;
+		const href = this.#sink.screen.hrefAt(event.clientX, event.clientY);
+		if (href === undefined) return;
+		event.preventDefault();
+		openHyperlink(href);
+	}
+
+	/** Whether this event should open a link rather than report the mouse or start a selection. */
+	#opensLink(event: {
+		readonly clientX: number;
+		readonly clientY: number;
+		readonly ctrlKey: boolean;
+		readonly metaKey: boolean;
+	}): boolean {
+		if (this.#sink.screen.hrefAt(event.clientX, event.clientY) === undefined) return false;
+		if (this.#sink.vt()?.mouseTracking() !== true) return true;
+		return event.ctrlKey || event.metaKey;
 	}
 
 	/**

@@ -44,6 +44,7 @@ const ROW_RAW = 2;
 const ROW_CELLS = 3;
 // GhosttyRowData
 const ROW_DATA_WRAP = 1;
+const ROW_DATA_HYPERLINK = 5;
 // GhosttyRenderStateRowCellsData
 const CELL_RAW = 1;
 const CELL_STYLE = 2;
@@ -51,6 +52,12 @@ const CELL_BG = 5;
 const CELL_FG = 6;
 const CELL_HAS_STYLING = 8;
 const CELL_GRAPHEMES_UTF8 = 9;
+// GhosttyCellData
+const CELL_DATA_WIDE = 3;
+const CELL_WIDE = 1;
+const CELL_HAS_HYPERLINK = 7;
+// GhosttyPointTag: the viewport, which is what a frame draws.
+const POINT_VIEWPORT = 1;
 // GhosttyFormatterOption, GhosttyFormatterFormat
 const FORMATTER_EMIT = 1;
 const FORMATTER_UNWRAP = 2;
@@ -62,11 +69,10 @@ const FORMAT_VT = 1;
 const MOUSE_SIZE = 3;
 const MOUSE_ANY_BUTTON_PRESSED = 4;
 const MOUSE_TRACK_LAST_CELL = 5;
-// GhosttyCellData, GhosttyCellWide
-const CELL_DATA_WIDE = 3;
-const CELL_WIDE = 1;
 /** Bytes of UTF-8 a cell's text gets before it needs a larger buffer. */
 const GRAPHEME_BYTES = 128;
+/** Bytes a hyperlink URI gets before it needs a larger buffer. */
+const URI_BYTES = 256;
 /** SIZE_MAX on wasm32: no limit. */
 const UNLIMITED = 0xffff_ffff;
 
@@ -89,6 +95,8 @@ export interface Cell {
 	fg: number;
 	bg: number;
 	flags: number;
+	/** The OSC 8 URI of this cell, when it has one. */
+	href?: string;
 }
 
 export interface Frame {
@@ -439,6 +447,12 @@ export class VtTerminal {
 	#event = 0;
 	#mouseEncoder = 0;
 	#mouseEvent = 0;
+	/** Viewport point, grid ref, written length and URI bytes: reading a cell's hyperlink (`#href`). */
+	readonly #point: number;
+	readonly #gridRef: number;
+	readonly #written: number;
+	#uri: number;
+	#uriCap: number;
 	#freed = false;
 	cols: number;
 	rows: number;
@@ -452,6 +466,11 @@ export class VtTerminal {
 		this.handle = ghostty.create("ghostty_terminal_new", options.cols, options.rows);
 		this.#scratch = ghostty.alloc(SCRATCH);
 		this.#graphemes = ghostty.alloc(GRAPHEME_BYTES);
+		this.#point = ghostty.alloc(ghostty.size("GhosttyPoint"));
+		this.#gridRef = ghostty.alloc(ghostty.size("GhosttyGridRef"));
+		this.#written = ghostty.alloc(4);
+		this.#uriCap = URI_BYTES;
+		this.#uri = ghostty.alloc(this.#uriCap);
 		// Scrollback is limited by lines alone: the default byte limit keeps about one page (a few hundred rows).
 		ghostty.view().setUint32(this.#scratch, options.scrollback, true);
 		ghostty.call("ghostty_terminal_set", this.handle, OPT_SCROLLBACK_MAX_LINES, this.#scratch);
@@ -747,17 +766,21 @@ export class VtTerminal {
 			const reader = this.#cellReader();
 			const nextRow = ghostty.fn("ghostty_render_state_row_iterator_next");
 			const rowGet = ghostty.fn("ghostty_render_state_row_get");
+			const intern = new Map<string, string>();
 			for (let y = 0; nextRow(this.#rows); y++) {
 				ghostty.view().setUint8(scratch, 0);
 				rowGet(this.#rows, ROW_DIRTY, scratch);
 				const rowDirty = ghostty.view().getUint8(scratch) !== 0;
 				if (!(all || dirty === "full" || rowDirty)) continue;
 				rowGet(this.#rows, ROW_RAW, scratch);
-				ghostty.call("ghostty_row_get", ghostty.view().getBigUint64(scratch, true), ROW_DATA_WRAP, scratch);
+				const row = ghostty.view().getBigUint64(scratch, true);
+				ghostty.call("ghostty_row_get", row, ROW_DATA_WRAP, scratch);
 				const wrapped = ghostty.view().getUint8(scratch) !== 0;
+				ghostty.call("ghostty_row_get", row, ROW_DATA_HYPERLINK, scratch);
+				const linked = ghostty.view().getUint8(scratch) !== 0;
 				ghostty.view().setUint32(scratch, this.#cells, true);
 				rowGet(this.#rows, ROW_CELLS, scratch);
-				changed.push({ y, cells: this.#rowCells(reader), wrapped });
+				changed.push({ y, cells: this.#rowCells(reader, y, linked, intern), wrapped });
 			}
 			ghostty.call("ghostty_render_state_clean", state);
 		}
@@ -817,12 +840,13 @@ export class VtTerminal {
 	}
 
 	/** The cells of the iterator's current row, once `ROW_CELLS` set the row cells to it. */
-	#rowCells(reader: CellReader): Cell[] {
+	#rowCells(reader: CellReader, y: number, linked: boolean, intern: Map<string, string>): Cell[] {
 		const ghostty = this.#ghostty;
 		const handle = this.#cells;
 		const scratch = this.#scratch;
 		const cells: Cell[] = [];
 		let afterWide = false;
+		let x = 0;
 		while (reader.next(handle)) {
 			ghostty.view().setUint8(reader.styled, 0);
 			let text: string;
@@ -861,9 +885,52 @@ export class VtTerminal {
 				if (reader.get(handle, CELL_FG, scratch) === SUCCESS) fg = rgb(ghostty.view(), scratch);
 			}
 			const bg = reader.get(handle, CELL_BG, scratch) === SUCCESS ? rgb(ghostty.view(), scratch) : -1;
-			cells.push({ text, width, fg, bg, flags });
+			const href = linked ? this.#href(reader, x, y, intern) : undefined;
+			cells.push(href === undefined ? { text, width, fg, bg, flags } : { text, width, fg, bg, flags, href });
+			x++;
 		}
 		return cells;
+	}
+
+	/**
+	 * The OSC 8 URI of the cell at viewport `x`,`y`, when it has one. The row flag is a prefilter (it may be a false
+	 * positive); the cell's own hyperlink bit decides. libghostty-vt 1.0.1 gives the URI and not the OSC 8 `id=`.
+	 */
+	#href(reader: CellReader, x: number, y: number, intern: Map<string, string>): string | undefined {
+		const ghostty = this.#ghostty;
+		reader.get(this.#cells, CELL_RAW, this.#scratch);
+		ghostty.view().setUint8(this.#scratch + 8, 0);
+		reader.cellGet(ghostty.view().getBigUint64(this.#scratch, true), CELL_HAS_HYPERLINK, this.#scratch + 8);
+		if (ghostty.view().getUint8(this.#scratch + 8) === 0) return undefined;
+		const pointType = "GhosttyPoint";
+		ghostty.bytes(this.#point, ghostty.size(pointType)).fill(0);
+		let view = ghostty.view();
+		view.setInt32(this.#point + ghostty.field(pointType, "tag"), POINT_VIEWPORT, true);
+		const coord = this.#point + ghostty.field(pointType, "value");
+		view.setUint16(coord + ghostty.field("GhosttyPointCoordinate", "x"), x, true);
+		view.setUint32(coord + ghostty.field("GhosttyPointCoordinate", "y"), y, true);
+		if (ghostty.call("ghostty_terminal_grid_ref", this.handle, this.#point, this.#gridRef) !== SUCCESS)
+			return undefined;
+		view = ghostty.view();
+		view.setUint32(this.#written, 0, true);
+		let result = ghostty.call("ghostty_grid_ref_hyperlink_uri", this.#gridRef, 0, 0, this.#written);
+		let needed = ghostty.view().getUint32(this.#written, true);
+		if (needed === 0) return undefined;
+		if (result !== SUCCESS && result !== OUT_OF_SPACE) return undefined;
+		if (needed > this.#uriCap) {
+			ghostty.free(this.#uri, this.#uriCap);
+			this.#uriCap = needed;
+			this.#uri = ghostty.alloc(needed);
+		}
+		result = ghostty.call("ghostty_grid_ref_hyperlink_uri", this.#gridRef, this.#uri, this.#uriCap, this.#written);
+		if (result !== SUCCESS) return undefined;
+		needed = ghostty.view().getUint32(this.#written, true);
+		if (needed === 0) return undefined;
+		const uri = utf8.decode(ghostty.bytes(this.#uri, needed));
+		const kept = intern.get(uri);
+		if (kept !== undefined) return kept;
+		intern.set(uri, uri);
+		return uri;
 	}
 
 	/** The text of the row cells' current cell: its grapheme cluster, "" when it has none. */
@@ -1000,6 +1067,10 @@ export class VtTerminal {
 		}
 		ghostty.free(this.#scratch, SCRATCH);
 		ghostty.free(this.#graphemes, GRAPHEME_BYTES);
+		ghostty.free(this.#point, ghostty.size("GhosttyPoint"));
+		ghostty.free(this.#gridRef, ghostty.size("GhosttyGridRef"));
+		ghostty.free(this.#written, 4);
+		ghostty.free(this.#uri, this.#uriCap);
 		ghostty.call("ghostty_terminal_free", this.handle);
 	}
 }

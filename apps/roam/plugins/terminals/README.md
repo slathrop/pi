@@ -61,6 +61,9 @@ A call that opens a terminal shows its card in the transcript, even inside a scr
   haven't seen; × kills one (removes an ended one), asking first while a program runs in it. An ended terminal says its
   exit code, with Start again here.
 - **On a touch screen** a key row under the terminal gives Ctrl, Alt, Esc, Tab, the arrows and Paste.
+- **Hyperlinks** a program writes with OSC 8 (`ls --hyperlink`, `gcc`, `delta`) underline; hovering shows the URI.
+  A click opens `http`, `https` and `mailto` in a new tab. `javascript:`, `data:` and `file:` do not open. While a
+  program tracks the mouse (vim, tmux), hold Ctrl (Cmd on a Mac) to open a link; Shift still selects text.
 - **Watching only**: with Read alone on a terminal's machine (a session's Viewers and Participants) you see the
   session's terminals and the shown one live, its footer saying "Watching only"; there is no New, no ×, no Start again
   here, no key row and no Paste, and what you type goes nowhere.

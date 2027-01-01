@@ -107,6 +107,15 @@
 	text-align: center;
 }
 
+/* OSC 8 hyperlinks: underlined as drawn (`row-drawing.ts`); the pointer and a stronger underline on hover. */
+.row [data-hyperlink] {
+	cursor: pointer;
+}
+
+.row [data-hyperlink-hover] {
+	text-decoration-thickness: 2px;
+}
+
 /* Block elements are rectangles of the whole cell (row-drawing.ts), not glyphs. */
 .row .block {
 	block-size: var(--cell-height);
