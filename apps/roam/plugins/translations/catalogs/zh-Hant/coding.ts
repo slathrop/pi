@@ -137,6 +137,8 @@ export const catalog = {
 		showSidebar: "顯示側邊欄",
 		hideSidebar: "隱藏側邊欄",
 		closeSidePanel: "關閉側邊面板",
+		maximizeMain: "最大化主檢視",
+		restoreMain: "還原側邊面板",
 		hide: "在此停用",
 		show: "在此啟用",
 		share: "共用…",

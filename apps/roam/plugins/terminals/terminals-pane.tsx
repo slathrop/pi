@@ -127,7 +127,12 @@ const Pane = memo(function Pane({
 	// The terminal a Kill found busy, as the list has it now: the question goes with it.
 	const asked = busy === undefined ? undefined : rows.find((row) => row.terminal === busy.terminal);
 	return (
-		<section className={styles.pane} data-narrow={narrow ? "" : undefined} data-terminals-pane="">
+		<section
+			className={styles.pane}
+			data-narrow={narrow ? "" : undefined}
+			data-terminals-pane=""
+			data-terminals-shown={shown?.terminal}
+		>
 			{narrow && shown !== undefined ? <Switcher controls={controls} rows={rows} shown={shown} /> : null}
 			<div className={styles.work}>
 				<div className={styles.main}>

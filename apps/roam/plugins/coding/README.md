@@ -21,8 +21,9 @@ what the app shows: the rail, the start screen, a session's area, Settings and t
   sessions (`pi.coding.pinned-sessions`), which the rail's Pinned section lists.
 - **Commands** in Cmd+K include New session, New project…, New thing…, Open settings, Open Inbox,
   Pin session, Unpin session, Rename project…, Archive project, Delete project…, Restore project…, Show sidebar,
-  Hide sidebar, Hide things, Show content, Show all things, Close side panel and Open row menu (Shift+F10 or the ContextMenu key on
-  a focused rail row).
+  Hide sidebar, Hide things, Show content, Show all things, Close side panel, Maximize main view and Restore side
+  panels (Cmd+Shift+M, Ctrl+Shift+M off a Mac: hides the sidebar and the session's side panes, and again restores
+  them) and Open row menu (Shift+F10 or the ContextMenu key on a focused rail row).
 - **Extension points** for other plugins' pages (`/v1/web/coding`; all of Pi Roam's: `pi:ui-extension-points`): rail
   sections (use `slot: "header"` for a labelled action below New and `slot: "body"` for a group), row looks and menu items
   (`CodingRailSections`, `CodingRailRows`, `CodingRailActions`), and the component tokens `RailView`, `RailRowView`,

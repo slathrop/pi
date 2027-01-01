@@ -6,6 +6,8 @@ with their editor, and the Pi's and the device policy's `keybindings.json`, whic
 
 ## What it adds
 
+- Terminal tabs and Maximize main view are commands too: Cmd+K lists them, and Keyboard shortcuts changes their keys
+  (`pi:terminals`, `pi:coding`).
 - **The command menu** (command `pi.commands.open`, keys `mod+k`, and `mod+shift+k` off a Mac): the commands the place
   where the focus is can run and the destinations found by mention sources. On a phone it opens in a
   bottom drawer. Apps place its button (`CommandMenuButton`) where their navigation is.
