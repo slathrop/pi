@@ -7,6 +7,7 @@
 
 import { Text } from "@earendil-works/elanor-react";
 import type { ConnectionState } from "@earendil-works/pi-roam/v1";
+import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import {
 	CommandScope,
 	ErrorLine,
@@ -17,6 +18,8 @@ import {
 	useErrorText,
 	useMessages,
 } from "@earendil-works/pi-roam/v1/web";
+import { FilePane } from "@earendil-works/pi-roam/v1/web/files";
+import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PasteInTerminal } from "./commands.ts";
 import type { TerminalId } from "./contract.ts";
@@ -38,6 +41,8 @@ export type TerminalViewProps = {
 	readonly terminal: TerminalId;
 	readonly run: TerminalRun;
 	readonly access: TerminalAccess;
+	/** The machine the terminal runs on: a `file:` link opens its path there in Files. */
+	readonly machine: MachineId;
 	readonly onState: (terminal: TerminalId, state: ViewState) => void;
 	readonly offerFit: (terminal: TerminalId, fit: (() => void) | undefined) => void;
 };
@@ -48,9 +53,19 @@ export const TerminalView = memo(function TerminalView({
 	terminal,
 	run,
 	access,
+	machine,
 	onState,
 	offerFit,
 }: TerminalViewProps) {
+	const side = useSessionSide();
+	const openFile = useCallback(
+		(path: string) => {
+			if (side === undefined) return false;
+			side.open(FilePane, { machine, path });
+			return true;
+		},
+		[side, machine],
+	);
 	const { t } = useMessages(messages);
 	const errorText = useErrorText();
 	const touch = useTouchScreen();
@@ -104,6 +119,7 @@ export const TerminalView = memo(function TerminalView({
 				setFailure({ error });
 				onState(terminal, "failed");
 			},
+			openFile,
 		});
 		session.current = started;
 		started.start();
@@ -112,7 +128,7 @@ export const TerminalView = memo(function TerminalView({
 			session.current = undefined;
 		};
 		// `onState` and `offerFit` are the pane's reporters (`useViewConnection`'s): they start no new session.
-	}, [terminals, terminal, access, onState, offerFit]);
+	}, [terminals, terminal, access, onState, offerFit, openFile]);
 	const typing = access === "use";
 	useFocusOnTap(area, field, session, typing);
 	useFocusFromAround(area, field, typing && !touch);

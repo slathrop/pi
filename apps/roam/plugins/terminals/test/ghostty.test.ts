@@ -1,7 +1,8 @@
 // A libghostty-vt terminal's frames (`ghostty.ts`, `VtTerminal.frame`): each cell's text, width, colours and styles;
 // a wide character and the column after it; a cluster of combining marks, also one longer than the cell buffer (read
-// again); a background colour on a cell without text; only the rows that changed since the last frame, every row when
-// asked, none when nothing changed.
+// again); a background colour on a cell without text; an OSC 8 hyperlink's URI on its cells (ST and BEL, `id=`, a wrap,
+// a snapshot restored); only the rows that changed since the last frame, every row when asked, none when nothing
+// changed.
 
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -55,6 +56,40 @@ describe("a frame's cells", () => {
 		const cells = vt.frame(true).changed[0]?.cells ?? [];
 		assert.deepEqual(cells[0], { text: "", width: 1, fg: -1, bg: 0x070809, flags: 0 });
 		assert.equal(cells.length, 20);
+	});
+
+	it("reads an OSC 8 hyperlink's URI on its cells, ST and BEL, with or without id=", (t) => {
+		const href = "https://example.com";
+		const linked = (text: string): Cell => ({ text, width: 1, fg: -1, bg: -1, flags: 0, href });
+		for (const output of [
+			"\x1b]8;;https://example.com\x1b\\link\x1b]8;;\x1b\\",
+			"\x1b]8;;https://example.com\x07link\x1b]8;;\x07",
+			"\x1b]8;id=abc;https://example.com\x1b\\link\x1b]8;;\x1b\\",
+		]) {
+			const vt = terminal(output);
+			t.after(() => vt.free());
+			assert.deepEqual(vt.frame(true).changed[0]?.cells.slice(0, 4), [
+				linked("l"),
+				linked("i"),
+				linked("n"),
+				linked("k"),
+			]);
+			assert.equal(vt.frame(true).changed[0]?.cells[4]?.href, undefined);
+		}
+	});
+
+	it("keeps an OSC 8 hyperlink across a wrap and a snapshot restore", (t) => {
+		const vt = ghostty.terminal({ cols: 8, rows: 4, scrollback: 50 });
+		t.after(() => vt.free());
+		vt.write(new TextEncoder().encode("\x1b]8;id=wrap;https://example.com/long\x1b\\abcdefghij\x1b]8;;\x1b\\"));
+		const frame = vt.frame(true);
+		assert.equal(frame.changed[0]?.cells[0]?.href, "https://example.com/long");
+		assert.equal(frame.changed[1]?.cells[0]?.href, "https://example.com/long");
+		assert.equal(frame.changed[1]?.cells[2]?.href, undefined);
+		const restored = ghostty.terminal({ cols: 8, rows: 4, scrollback: 50 });
+		t.after(() => restored.free());
+		restored.write(vt.snapshot());
+		assert.equal(restored.frame(true).changed[0]?.cells[0]?.href, "https://example.com/long");
 	});
 });
 

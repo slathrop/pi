@@ -3,6 +3,7 @@
 // other advances keep their columns; block elements as rectangles, which font glyphs leave gaps between.
 
 import { BOLD, type Cell, FAINT, INVERSE, INVISIBLE, ITALIC, OVERLINE, STRIKETHROUGH, UNDERLINE } from "./ghostty.ts";
+import { shownHyperlink } from "./hyperlink.ts";
 
 /** The class names a drawn row's boxes take: a character on its cells, and a block element. */
 export type RowClasses = { readonly cell: string; readonly block: string };
@@ -48,24 +49,35 @@ export function drawRow(row: HTMLElement, cells: readonly Cell[], cellWidth: num
 	row.replaceChildren(fragment);
 }
 
-/** A cell's look: its colors as CSS (`""`: the terminal's own) after inverse, and its text styles. */
-type Look = { readonly color: string; readonly background: string; readonly styles: number };
+/** A cell's look: its colors as CSS (`""`: the terminal's own) after inverse, its text styles, and its OSC 8 URI. */
+type Look = {
+	readonly color: string;
+	readonly background: string;
+	readonly styles: number;
+	readonly href: string;
+};
 
 /** The text styles a box draws (inverse and invisible are applied before). */
 const STYLES = BOLD | ITALIC | FAINT | UNDERLINE | STRIKETHROUGH | OVERLINE;
 
-/** The look of `cell`. */
+/** The look of `cell`. An OSC 8 cell is underlined so the link is visible without hovering. */
 function lookOf(cell: Cell): Look {
 	const color = cell.fg === -1 ? "" : hex(cell.fg);
 	const background = cell.bg === -1 ? "" : hex(cell.bg);
-	const styles = cell.flags & STYLES;
-	if ((cell.flags & INVERSE) === 0) return { color, background, styles };
-	return { color: background || "var(--term-bg)", background: color || "var(--term-fg)", styles };
+	const href = cell.href !== undefined && shownHyperlink(cell.href) ? cell.href : "";
+	const styles = (cell.flags & STYLES) | (href === "" ? 0 : UNDERLINE);
+	if ((cell.flags & INVERSE) === 0) return { color, background, styles, href };
+	return {
+		color: background || "var(--term-bg)",
+		background: color || "var(--term-fg)",
+		styles,
+		href,
+	};
 }
 
 /** Whether two looks draw alike. */
 function sameLook(a: Look, b: Look): boolean {
-	return a.color === b.color && a.background === b.background && a.styles === b.styles;
+	return a.color === b.color && a.background === b.background && a.styles === b.styles && a.href === b.href;
 }
 
 /** `color` (0xRRGGBB) as CSS. */
@@ -90,6 +102,10 @@ function textBox(text: string, look: Look): HTMLSpanElement {
 		.filter((line) => line !== "")
 		.join(" ");
 	if (lines !== "") span.style.textDecoration = lines;
+	if (look.href !== "") {
+		span.dataset.hyperlink = look.href;
+		span.title = look.href;
+	}
 	return span;
 }
 
@@ -155,6 +171,10 @@ function blockBox(block: Block, look: Look, width: number, className: string): H
 	const span = document.createElement("span");
 	span.className = className;
 	span.style.width = `${width}px`;
+	if (look.href !== "") {
+		span.dataset.hyperlink = look.href;
+		span.title = look.href;
+	}
 	const layers = blockLayers(block, look.color || "var(--term-fg)", width);
 	span.style.background = look.background === "" ? layers : `${layers}, ${look.background}`;
 	return span;

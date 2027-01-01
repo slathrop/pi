@@ -1,6 +1,7 @@
 // A terminal's screen in the DOM (`screen.ts`) in a page: a row reported changed is drawn again only
 // when its cells differ from what it shows (its boxes stay the same elements otherwise), a soft wrap is marked either
-// way, and a new cell width or an emptied screen draws every row again.
+// way, a new cell width or an emptied screen draws every row again, and an OSC 8 cell carries its URI as a title and
+// hit-tests back to it.
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
@@ -91,5 +92,53 @@ describe("drawing rows", () => {
 		draw(frame(1, []));
 		draw(frame(2, [{ y: 1, cells: cells("def"), wrapped: false }]));
 		assert.equal(screen.rows.children[1]?.textContent, "def", "a row made again is drawn");
+	});
+
+	it("draws an OSC 8 cell with its URI, hit-tests it, and highlights every cell of that URI", () => {
+		const href = "https://example.com";
+		const linked = (text: string): Cell[] =>
+			[...text].map((char) => ({ text: char, width: 1, fg: -1, bg: -1, flags: 0, href }));
+		draw(
+			frame(2, [
+				{ y: 0, cells: [...linked("ab"), ...cells("c")], wrapped: true },
+				{ y: 1, cells: [...linked("de"), ...cells("f")], wrapped: false },
+			]),
+		);
+		const first = screen.rows.children[0]?.children[0] as HTMLElement;
+		assert.equal(first.dataset.hyperlink, href);
+		assert.equal(first.title, href);
+		screen.measure();
+		const box = screen.rows.getBoundingClientRect();
+		const { width, height } = screen.shownCell;
+		assert.equal(screen.hrefAt(box.left + width / 2, box.top + height / 2), href);
+		assert.equal(screen.hrefAt(box.left + width * 2.5, box.top + height / 2), undefined);
+		screen.hover(href);
+		assert.equal(first.hasAttribute("data-hyperlink-hover"), true);
+		assert.equal((screen.rows.children[1]?.children[0] as HTMLElement).hasAttribute("data-hyperlink-hover"), true);
+		screen.hover(undefined);
+		assert.equal(first.hasAttribute("data-hyperlink-hover"), false);
+	});
+
+	it("draws a javascript: or data: cell as ordinary text, with no link title", () => {
+		const linked = (text: string, href: string): Cell[] =>
+			[...text].map((char) => ({ text: char, width: 1, fg: -1, bg: -1, flags: 0, href }));
+		draw(
+			frame(1, [
+				{
+					y: 0,
+					cells: [...linked("js", "javascript:alert(1)"), ...linked("dt", "data:text/html,hi"), ...cells("x")],
+					wrapped: false,
+				},
+			]),
+		);
+		const boxes = [...(screen.rows.children[0]?.children ?? [])] as HTMLElement[];
+		assert.equal(
+			boxes.every((box) => box.dataset.hyperlink === undefined && box.title === ""),
+			true,
+		);
+		screen.measure();
+		const box = screen.rows.getBoundingClientRect();
+		const { width, height } = screen.shownCell;
+		assert.equal(screen.hrefAt(box.left + width / 2, box.top + height / 2), undefined);
 	});
 });

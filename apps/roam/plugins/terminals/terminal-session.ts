@@ -69,6 +69,8 @@ export type TerminalSessionOptions = {
 	 * (no access to its machine, the terminal gone). The session stopped connecting.
 	 */
 	readonly onFailed: (error: unknown) => void;
+	/** Opens a `file:` path in Files; `false` when Files cannot, so the link stays hover-only. */
+	readonly openFile?: (path: string) => boolean;
 };
 
 /** A resize the footer's Fit asks for, and a page that doesn't drive before its input (the server always applies it). */
@@ -189,6 +191,7 @@ export class TerminalSession {
 				this.#hold.release();
 				this.#schedule(false);
 			},
+			...(options.openFile === undefined ? {} : { openFile: options.openFile }),
 		});
 		this.#resize = new ResizeObserver(() => this.#boxChanged());
 	}

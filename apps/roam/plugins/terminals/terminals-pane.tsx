@@ -143,6 +143,7 @@ const Pane = memo(function Pane({
 							<TerminalView
 								access={access === "use" ? "use" : "read"}
 								key={`${shown.terminal}:${access}`}
+								machine={shown.location.machine}
 								offerFit={connection.offer}
 								onState={connection.tell}
 								run={shown.run}

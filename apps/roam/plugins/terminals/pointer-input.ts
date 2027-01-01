@@ -5,9 +5,13 @@
 // (a person's press is no typing that resizes first: it is encoded on the grid shown), and the mouse merely moving goes
 // out only from the page that drives the size. For a person who only watches nothing goes to the program: no mouse
 // reports, no field under a finger; the wheel and fingers scroll the page's own scrollback, or pan a screen larger
-// than its box.
+// than its box. An OSC 8 hyperlink opens on click; while the program tracks the mouse, Ctrl or Cmd must be held so a
+// plain click still reaches vim or tmux. A press on a link does not start a selection; a move of more than a few
+// pixels is a drag that selects and does not open. Hover shows the URI and highlights every cell of that URI. The
+// pointer cursor shows only while a click would open the link.
 
 import type { MouseInput, VtTerminal } from "./ghostty.ts";
+import { localFilePath, openHyperlink } from "./hyperlink.ts";
 import type { Screen } from "./screen.ts";
 
 /** How a person with Use reaches the program: the hidden field, and how input goes out. */
@@ -35,6 +39,21 @@ export type PointerSink = {
 	readonly pans: () => boolean;
 	/** The viewport moved in the scrollback, or the person scrolled: draw (and stop holding a selection). */
 	readonly scrolled: () => void;
+	/**
+	 * Opens a `file:` path in Files on the terminal's machine; `false` when Files cannot (no session area), so the
+	 * link stays hover-only.
+	 */
+	readonly openFile?: (path: string) => boolean;
+};
+
+/** A mouse move of at most this many pixels from the press is still a click on a link. */
+const LINK_SLOP = 4;
+
+/** A press on a link: where it went down, and whether it has moved far enough to be a drag. */
+type LinkPress = {
+	readonly x: number;
+	readonly y: number;
+	dragged: boolean;
 };
 
 /** A touch held this long without moving is a long press (before Chrome's own, about 400 to 500 ms). */
@@ -76,6 +95,14 @@ export class PointerInput {
 	#fling = 0;
 	/** Pixels scrolled short of a row. */
 	#scrolled = 0;
+	/** The press on a link that a click may open, until the button lifts. */
+	#linkPress: LinkPress | undefined;
+	/** The last pointerup already opened a link: the click that follows must not open it again. */
+	#openedLink = false;
+	/** The last mouse place, so a Ctrl/Cmd press can update the pointer cursor without a move. */
+	#hoverAt:
+		| { readonly clientX: number; readonly clientY: number; readonly ctrlKey: boolean; readonly metaKey: boolean }
+		| undefined;
 
 	constructor(area: HTMLElement, sink: PointerSink) {
 		this.#area = area;
@@ -84,6 +111,19 @@ export class PointerInput {
 		this.#on("pointermove", (event) => this.#move(event as PointerEvent));
 		this.#on("pointerup", (event) => this.#up(event as PointerEvent));
 		this.#on("pointercancel", () => this.#cancel());
+		this.#on("pointerleave", () => {
+			this.#hoverAt = undefined;
+			this.#sink.screen.hover(undefined);
+			this.#area.style.cursor = "";
+		});
+		this.#on("click", (event) => this.#click(event as MouseEvent));
+		const keys = (event: Event) => this.#modifier(event as KeyboardEvent);
+		window.addEventListener("keydown", keys);
+		window.addEventListener("keyup", keys);
+		this.#removers.push(() => {
+			window.removeEventListener("keydown", keys);
+			window.removeEventListener("keyup", keys);
+		});
 		this.#on("contextmenu", (event) => this.#contextMenu(event as PointerEvent));
 		this.#on("wheel", (event) => {
 			const wheel = event as WheelEvent;
@@ -197,7 +237,18 @@ export class PointerInput {
 			this.#touchDown(event);
 			return;
 		}
-		if (event.shiftKey || this.#sink.input.kind !== "act" || this.#sink.vt()?.mouseTracking() !== true) return;
+		if (event.shiftKey) return;
+		// A program tracking the mouse gets the press, unless Ctrl/Cmd is held over a link: then the click opens it
+		// (Ghostty: Ctrl/Cmd, and Shift is already the selection override). Without tracking, a click opens the link.
+		if (this.#opensLink(event)) {
+			if (event.button === 0) {
+				// No selection starts on the press: a small jitter is still a click. A later drag selects (`#move`).
+				event.preventDefault();
+				this.#linkPress = { x: event.clientX, y: event.clientY, dragged: false };
+			}
+			return;
+		}
+		if (this.#sink.input.kind !== "act" || this.#sink.vt()?.mouseTracking() !== true) return;
 		const button = (["left", "middle", "right"] as const)[event.button];
 		if (button === undefined) return;
 		// No text selection while the program has the mouse.
@@ -245,6 +296,16 @@ export class PointerInput {
 
 	#move(event: PointerEvent): void {
 		if (event.pointerType !== "touch") {
+			this.#hover(event);
+			const press = this.#linkPress;
+			if (press !== undefined) {
+				if (!press.dragged && Math.hypot(event.clientX - press.x, event.clientY - press.y) > LINK_SLOP) {
+					press.dragged = true;
+					this.#selectFrom(press, event);
+				} else if (press.dragged) this.#selectFrom(press, event);
+				return;
+			}
+			if (this.#opensLink(event) && this.#pressed === undefined) return;
 			this.#mouse({ action: "motion", ...(this.#pressed === undefined ? {} : { button: this.#pressed }) }, event);
 			return;
 		}
@@ -268,6 +329,14 @@ export class PointerInput {
 
 	#up(event: PointerEvent): void {
 		if (event.pointerType !== "touch") {
+			const press = this.#linkPress;
+			if (press !== undefined) {
+				this.#linkPress = undefined;
+				if (!press.dragged) this.#openAt(event);
+				// The click that follows a press on a link must not open it again, drag or not.
+				this.#openedLink = true;
+				return;
+			}
 			const button = this.#pressed;
 			if (button === undefined) return;
 			this.#pressed = undefined;
@@ -290,6 +359,90 @@ export class PointerInput {
 		if (this.#touch?.longPressed !== true) this.#endMenu();
 		this.#pressed = undefined;
 		this.#touch = undefined;
+		this.#linkPress = undefined;
+		this.#sink.screen.hover(undefined);
+		this.#area.style.cursor = "";
+	}
+
+	/** Shows the URI of the link under the pointer, and highlights every cell of that URI. */
+	#hover(event: PointerEvent): void {
+		this.#hoverAt = {
+			clientX: event.clientX,
+			clientY: event.clientY,
+			ctrlKey: event.ctrlKey,
+			metaKey: event.metaKey,
+		};
+		const href = this.#sink.screen.hrefAt(event.clientX, event.clientY);
+		this.#sink.screen.hover(href);
+		this.#area.style.cursor = this.#opensLink(event) ? "pointer" : "";
+	}
+
+	/** Ctrl or Cmd changed while the pointer rests on a link: the cursor follows whether a click would open. */
+	#modifier(event: KeyboardEvent): void {
+		const at = this.#hoverAt;
+		if (at === undefined) return;
+		this.#hover({
+			clientX: at.clientX,
+			clientY: at.clientY,
+			ctrlKey: event.ctrlKey,
+			metaKey: event.metaKey,
+		} as PointerEvent);
+	}
+
+	/**
+	 * Opens the link under a click that did not start on the link (a keyboard click, or a press the link handler
+	 * missed). A drag does not open. While the program tracks the mouse, Ctrl or Cmd must be held.
+	 */
+	#click(event: MouseEvent): void {
+		if (this.#openedLink) {
+			this.#openedLink = false;
+			return;
+		}
+		if (event.button !== 0 || event.shiftKey) return;
+		this.#openAt(event);
+	}
+
+	/** Opens the shown link at `event` when a click would open it. */
+	#openAt(event: {
+		readonly clientX: number;
+		readonly clientY: number;
+		readonly shiftKey: boolean;
+		readonly ctrlKey: boolean;
+		readonly metaKey: boolean;
+		preventDefault?: () => void;
+	}): void {
+		if (event.shiftKey || !this.#opensLink(event)) return;
+		const href = this.#sink.screen.hrefAt(event.clientX, event.clientY);
+		if (href === undefined) return;
+		event.preventDefault?.();
+		const path = localFilePath(href);
+		if (path !== undefined) {
+			this.#sink.openFile?.(path);
+			return;
+		}
+		openHyperlink(href);
+	}
+
+	/** Selects from the link press to `event`, so a drag that started on a link still selects. */
+	#selectFrom(press: LinkPress, event: PointerEvent): void {
+		const from = document.caretRangeFromPoint?.(press.x, press.y);
+		const to = document.caretRangeFromPoint?.(event.clientX, event.clientY);
+		if (from === null || from === undefined || to === null || to === undefined) return;
+		window.getSelection()?.setBaseAndExtent(from.startContainer, from.startOffset, to.startContainer, to.startOffset);
+	}
+
+	/** Whether this event should open a link rather than report the mouse or start a selection. */
+	#opensLink(event: {
+		readonly clientX: number;
+		readonly clientY: number;
+		readonly ctrlKey: boolean;
+		readonly metaKey: boolean;
+	}): boolean {
+		const href = this.#sink.screen.hrefAt(event.clientX, event.clientY);
+		if (href === undefined) return false;
+		if (localFilePath(href) !== undefined && this.#sink.openFile === undefined) return false;
+		if (this.#sink.vt()?.mouseTracking() !== true) return true;
+		return event.ctrlKey || event.metaKey;
 	}
 
 	/**

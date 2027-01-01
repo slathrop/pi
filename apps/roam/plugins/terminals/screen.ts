@@ -8,6 +8,7 @@
 // boxes, then laying them out and painting them, is most of a frame's cost.
 
 import type { Cell, Frame, VtTerminal } from "./ghostty.ts";
+import { shownHyperlink } from "./hyperlink.ts";
 import { drawRow } from "./row-drawing.ts";
 import styles from "./terminal.module.css";
 
@@ -31,6 +32,8 @@ export class Screen {
 	/** The cells each row shows, by row, at `#drawnWidth` pixels a cell (boxes beyond ASCII take that width). */
 	#drawn: (readonly Cell[])[] = [];
 	#drawnWidth = 0;
+	/** The OSC 8 URI hover is highlighting, empty when none. */
+	#hover = "";
 
 	constructor(content: HTMLElement) {
 		this.#content = content;
@@ -112,6 +115,7 @@ export class Screen {
 				drawRow(row, cells, this.#cell.width, classes);
 				this.#drawn[y] = cells;
 			}
+			this.#markHover(row);
 			// Copying joins a soft-wrapped row with the next (`selection-hold.ts`).
 			row.toggleAttribute("data-wrapped", wrapped);
 		}
@@ -123,6 +127,7 @@ export class Screen {
 	clear(): void {
 		this.#rows.replaceChildren();
 		this.#drawn = [];
+		this.#hover = "";
 		this.#cursor.hidden = true;
 		this.#scrollbar.hidden = true;
 	}
@@ -148,6 +153,42 @@ export class Screen {
 			start += width;
 		}
 		return false;
+	}
+
+	/** The OSC 8 URI of the cell under the point `x`, `y` (in the window), or `undefined`. */
+	hrefAt(x: number, y: number): string | undefined {
+		const box = this.#rows.getBoundingClientRect();
+		const shown = this.shownCell;
+		const row = Math.floor((y - box.top) / shown.height);
+		const column = Math.floor((x - box.left) / shown.width);
+		const cells = this.#drawn[row];
+		if (cells === undefined || column < 0) return undefined;
+		let start = 0;
+		for (const cell of cells) {
+			if (cell.width === 0) continue;
+			if (column < start + cell.width)
+				return cell.href !== undefined && shownHyperlink(cell.href) ? cell.href : undefined;
+			start += cell.width;
+		}
+		return undefined;
+	}
+
+	/**
+	 * Marks every drawn cell of `href` as hovered, so a link split across rows highlights as one. libghostty-vt
+	 * 1.0.1 returns the URI and not the OSC 8 `id=`, so grouping is by URI. `undefined` clears the mark.
+	 */
+	hover(href: string | undefined): void {
+		const next = href ?? "";
+		if (next === this.#hover) return;
+		this.#hover = next;
+		for (const row of this.#rows.children) this.#markHover(row as HTMLElement);
+	}
+
+	#markHover(row: HTMLElement): void {
+		for (const span of row.children) {
+			const linked = (span as HTMLElement).dataset.hyperlink;
+			(span as HTMLElement).toggleAttribute("data-hyperlink-hover", this.#hover !== "" && linked === this.#hover);
+		}
 	}
 
 	#drawCursor(frame: Frame, onCursor: (left: number, top: number) => void): void {
@@ -182,7 +223,14 @@ function sameCells(a: readonly Cell[], b: readonly Cell[]): boolean {
 	for (let i = 0; i < a.length; i++) {
 		const x = a[i]!;
 		const y = b[i]!;
-		if (x.text !== y.text || x.width !== y.width || x.fg !== y.fg || x.bg !== y.bg || x.flags !== y.flags)
+		if (
+			x.text !== y.text ||
+			x.width !== y.width ||
+			x.fg !== y.fg ||
+			x.bg !== y.bg ||
+			x.flags !== y.flags ||
+			(x.href ?? "") !== (y.href ?? "")
+		)
 			return false;
 	}
 	return true;
