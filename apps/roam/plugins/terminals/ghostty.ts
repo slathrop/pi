@@ -894,7 +894,9 @@ export class VtTerminal {
 
 	/**
 	 * The OSC 8 URI of the cell at viewport `x`,`y`, when it has one. The row flag is a prefilter (it may be a false
-	 * positive); the cell's own hyperlink bit decides. libghostty-vt 1.0.1 gives the URI and not the OSC 8 `id=`.
+	 * positive); the cell's own hyperlink bit decides. libghostty-vt 1.0.1's C API returns the URI only
+	 * (`ghostty_grid_ref_hyperlink_uri`); it does not expose the OSC 8 `id=` parameter, so two links that share a
+	 * URI cannot be told apart here.
 	 */
 	#href(reader: CellReader, x: number, y: number, intern: Map<string, string>): string | undefined {
 		const ghostty = this.#ghostty;

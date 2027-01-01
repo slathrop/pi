@@ -3,6 +3,7 @@
 // other advances keep their columns; block elements as rectangles, which font glyphs leave gaps between.
 
 import { BOLD, type Cell, FAINT, INVERSE, INVISIBLE, ITALIC, OVERLINE, STRIKETHROUGH, UNDERLINE } from "./ghostty.ts";
+import { shownHyperlink } from "./hyperlink.ts";
 
 /** The class names a drawn row's boxes take: a character on its cells, and a block element. */
 export type RowClasses = { readonly cell: string; readonly block: string };
@@ -63,7 +64,7 @@ const STYLES = BOLD | ITALIC | FAINT | UNDERLINE | STRIKETHROUGH | OVERLINE;
 function lookOf(cell: Cell): Look {
 	const color = cell.fg === -1 ? "" : hex(cell.fg);
 	const background = cell.bg === -1 ? "" : hex(cell.bg);
-	const href = cell.href ?? "";
+	const href = cell.href !== undefined && shownHyperlink(cell.href) ? cell.href : "";
 	const styles = (cell.flags & STYLES) | (href === "" ? 0 : UNDERLINE);
 	if ((cell.flags & INVERSE) === 0) return { color, background, styles, href };
 	return {

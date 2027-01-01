@@ -8,6 +8,7 @@
 // boxes, then laying them out and painting them, is most of a frame's cost.
 
 import type { Cell, Frame, VtTerminal } from "./ghostty.ts";
+import { shownHyperlink } from "./hyperlink.ts";
 import { drawRow } from "./row-drawing.ts";
 import styles from "./terminal.module.css";
 
@@ -165,15 +166,16 @@ export class Screen {
 		let start = 0;
 		for (const cell of cells) {
 			if (cell.width === 0) continue;
-			if (column < start + cell.width) return cell.href;
+			if (column < start + cell.width)
+				return cell.href !== undefined && shownHyperlink(cell.href) ? cell.href : undefined;
 			start += cell.width;
 		}
 		return undefined;
 	}
 
 	/**
-	 * Marks every drawn cell of `href` as hovered, so a link split across rows (same URI; libghostty-vt does not
-	 * expose OSC 8 `id=`) highlights as one. `undefined` clears the mark.
+	 * Marks every drawn cell of `href` as hovered, so a link split across rows highlights as one. libghostty-vt
+	 * 1.0.1 returns the URI and not the OSC 8 `id=`, so grouping is by URI. `undefined` clears the mark.
 	 */
 	hover(href: string | undefined): void {
 		const next = href ?? "";

@@ -107,11 +107,8 @@
 	text-align: center;
 }
 
-/* OSC 8 hyperlinks: underlined as drawn (`row-drawing.ts`); the pointer and a stronger underline on hover. */
-.row [data-hyperlink] {
-	cursor: pointer;
-}
-
+/* OSC 8 hyperlinks: underlined as drawn (`row-drawing.ts`); a stronger underline on hover. The pointer cursor is
+   set only while a click would open the link (`pointer-input.ts`). */
 .row [data-hyperlink-hover] {
 	text-decoration-thickness: 2px;
 }

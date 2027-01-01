@@ -118,4 +118,27 @@ describe("drawing rows", () => {
 		screen.hover(undefined);
 		assert.equal(first.hasAttribute("data-hyperlink-hover"), false);
 	});
+
+	it("draws a javascript: or data: cell as ordinary text, with no link title", () => {
+		const linked = (text: string, href: string): Cell[] =>
+			[...text].map((char) => ({ text: char, width: 1, fg: -1, bg: -1, flags: 0, href }));
+		draw(
+			frame(1, [
+				{
+					y: 0,
+					cells: [...linked("js", "javascript:alert(1)"), ...linked("dt", "data:text/html,hi"), ...cells("x")],
+					wrapped: false,
+				},
+			]),
+		);
+		const boxes = [...(screen.rows.children[0]?.children ?? [])] as HTMLElement[];
+		assert.equal(
+			boxes.every((box) => box.dataset.hyperlink === undefined && box.title === ""),
+			true,
+		);
+		screen.measure();
+		const box = screen.rows.getBoundingClientRect();
+		const { width, height } = screen.shownCell;
+		assert.equal(screen.hrefAt(box.left + width / 2, box.top + height / 2), undefined);
+	});
 });

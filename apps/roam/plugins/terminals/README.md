@@ -62,8 +62,11 @@ A call that opens a terminal shows its card in the transcript, even inside a scr
   exit code, with Start again here.
 - **On a touch screen** a key row under the terminal gives Ctrl, Alt, Esc, Tab, the arrows and Paste.
 - **Hyperlinks** a program writes with OSC 8 (`ls --hyperlink`, `gcc`, `delta`) underline; hovering shows the URI.
-  A click opens `http`, `https` and `mailto` in a new tab. `javascript:`, `data:` and `file:` do not open. While a
-  program tracks the mouse (vim, tmux), hold Ctrl (Cmd on a Mac) to open a link; Shift still selects text.
+  A click opens `http`, `https` and `mailto` in a new tab. A `file:` link opens that path on the terminal's machine
+  in Files; the URI host is not contacted (`ls --hyperlink` writes the machine hostname there). Where Files cannot
+  open it (no session area), the link stays hover-only. `javascript:`, `data:` and any other scheme draw as ordinary
+  text. While a program tracks the mouse (vim, tmux), hold Ctrl (Cmd on a Mac) to open a link; Shift still selects
+  text. A drag selects and does not open.
 - **Watching only**: with Read alone on a terminal's machine (a session's Viewers and Participants) you see the
   session's terminals and the shown one live, its footer saying "Watching only"; there is no New, no ×, no Start again
   here, no key row and no Paste, and what you type goes nowhere.
