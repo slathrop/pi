@@ -35,7 +35,7 @@ import styles from "./coding.module.css";
 import { RailOpenItem } from "./contract.web.ts";
 import { useDrawerSwipe } from "./drawer-swipe.ts";
 import { messages } from "./messages.ts";
-import { SidebarCommands } from "./pane-commands.tsx";
+import { MainViewCommands, MainViewSlot, SidebarCommands } from "./pane-commands.tsx";
 import type { RailFootProps } from "./rail-foot.tsx";
 import { SharedNavigation } from "./rail-inbox.tsx";
 import { useRailWidth } from "./rail-width.ts";
@@ -80,6 +80,13 @@ export function AppFrame({
 }) {
 	const narrow = useNarrowViewport();
 	const [collapsed, setCollapsed] = usePageSlot(Collapsed);
+	const [mainView, setMainView] = usePageSlot(MainViewSlot);
+	const maximized = useRef(mainView.maximized);
+	// The session area ends a maximize when the focus leaves the transcript. The sidebar goes back to what it was.
+	useEffect(() => {
+		if (maximized.current && !mainView.maximized) setCollapsed(mainView.sidebarWasCollapsed);
+		maximized.current = mainView.maximized;
+	}, [mainView, setCollapsed]);
 	const { t } = useMessages(messages);
 	const drawerOpen = sheet.isOpen("rail");
 	const drawer = useMemo(() => ({ kind: "drawer" as const, close: sheet.close }), [sheet.close]);
@@ -129,6 +136,13 @@ export function AppFrame({
 				narrow={narrow}
 				openDrawer={openDrawer}
 				setCollapsed={setCollapsed}
+			/>
+			<MainViewCommands
+				collapsed={collapsed}
+				mainView={mainView}
+				narrow={narrow}
+				setCollapsed={setCollapsed}
+				setMainView={setMainView}
 			/>
 			{narrow ? null : (
 				<DesktopSidebar

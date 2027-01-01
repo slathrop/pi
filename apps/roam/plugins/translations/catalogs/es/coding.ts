@@ -140,6 +140,8 @@ export const catalog = {
 		showSidebar: "Mostrar la barra lateral",
 		hideSidebar: "Ocultar la barra lateral",
 		closeSidePanel: "Cerrar el panel lateral",
+		maximizeMain: "Maximizar la vista principal",
+		restoreMain: "Restaurar los paneles laterales",
 		openInbox: "Abrir la bandeja de entrada",
 		hide: "Desactivar aquí",
 		show: "Activar aquí",

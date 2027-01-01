@@ -139,6 +139,8 @@ export const catalog = {
 		showSidebar: "Seitenleiste anzeigen",
 		hideSidebar: "Seitenleiste ausblenden",
 		closeSidePanel: "Seitenbereich schließen",
+		maximizeMain: "Hauptansicht maximieren",
+		restoreMain: "Seitenbereiche wiederherstellen",
 		hide: "Hier deaktivieren",
 		show: "Hier aktivieren",
 		share: "Teilen…",

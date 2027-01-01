@@ -13,7 +13,9 @@ outlives the page, a plugin apply, a server restart and a dropped connection.
 - **The agents' terminal tools** (namespace `pi__terminals__tools`), given where the terminal tools thing in effect has
   their switches on; the kind's own `make`, `config` and `switch` in the same namespace.
 - **Terminal tools** (kind `pi.terminals.tools`) in a place's Settings under Agent tools: one switch per tool.
-- **Commands**: Open terminal, New terminal (Cmd+Shift+T, Ctrl+Shift+T off a Mac) and Paste into terminal.
+- **Commands**: Open terminal, New terminal (Cmd+Shift+T, Ctrl+Shift+T off a Mac), Focus terminal, Next terminal,
+  Previous terminal, Go to terminal…, Close terminal, Focus session input, Switch between terminal and session input,
+  and Paste into terminal.
 
 Terminals are no thing kind: they belong to their session, and who may use one follows the machine it runs on: a
 person with Use on it (Editor in the session) types into them, one with Read alone (a Viewer or Participant there)
@@ -55,6 +57,12 @@ A call that opens a terminal shows its card in the transcript, even inside a scr
 ("Open Terminal 3", for example) to see that terminal in the session's Terminals pane.
 
 ## For people
+- **Keys** (Cmd on a Mac, Ctrl elsewhere; a person changes them in Keyboard shortcuts): Focus terminal is Ctrl+` off a
+  Mac and Ctrl+` on a Mac (Cmd+` cycles windows there). Next and previous are Shift+] and Shift+[. Go to the nth
+  terminal is Shift+1 to Shift+9, not 1 to 9 alone: those switch the browser's tabs, and Edge on Windows keeps them.
+  Close is Shift+X, not W: Ctrl+W and Ctrl+Shift+W close the browser's tab or window. Switch between the terminal and
+  the session input is Shift+.. None of these is a control key, so a shell, vim, tmux and readline keep Ctrl+C, Ctrl+R
+  and the rest. New terminal stays Cmd+Shift+T.
 - **The Terminals pane** of a session (its "+" menu, or Open terminal): New opens a terminal where the session works
   (the footer says where); its menu, or "On another machine…", opens one on another machine you may use, in its home
   folder. The list (on a phone, the switcher at the top) marks the terminals the agent opened and those with output you

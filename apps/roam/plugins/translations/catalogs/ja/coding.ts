@@ -136,6 +136,8 @@ export const catalog = {
 		showSidebar: "サイドバーを表示",
 		hideSidebar: "サイドバーを非表示",
 		closeSidePanel: "サイドパネルを閉じる",
+		maximizeMain: "メインビューを最大化",
+		restoreMain: "サイドパネルを戻す",
 		hide: "ここで無効化",
 		show: "ここで有効化",
 		share: "共有…",

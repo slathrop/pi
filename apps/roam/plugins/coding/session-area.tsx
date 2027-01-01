@@ -34,10 +34,12 @@ import {
 	useLocate,
 	useMessages,
 	useMessageText,
+	usePageSlot,
 	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 import { useViewOrder } from "@earendil-works/pi-roam/v1/web/kit";
 import {
+	keepPanes,
 	type Pane,
 	type PaneGroupId,
 	type PaneId,
@@ -52,6 +54,7 @@ import { TRANSCRIPT, viewEntries } from "./area-grid.ts";
 import type { AreaActions, AreaMoves } from "./area-moves.ts";
 import styles from "./coding.module.css";
 import { messages } from "./messages.ts";
+import { MainViewSlot } from "./pane-commands.tsx";
 import type { SidePart } from "./session-parts.ts";
 import { SessionSettingsPart } from "./session-settings-route.ts";
 import { SessionStrip } from "./session-strip.tsx";
@@ -88,6 +91,17 @@ export const SessionArea = memo(function SessionArea({
 	const { t } = useMessages(messages);
 	const text = useMessageText();
 	const { grid, focused, act } = moves;
+	const [mainView, setMainView] = usePageSlot(MainViewSlot);
+	// Maximize hides the side panes and leaves the stored area as it is. Focusing a side pane ends it, so opening a
+	// terminal is not left invisible; the app frame puts the sidebar back when the slot says the maximize ended.
+	const hiding = mainView.maximized && !moves.narrow;
+	const wasMaximized = useRef(false);
+	useEffect(() => {
+		if (hiding && !wasMaximized.current && focused !== TRANSCRIPT) act.focus(TRANSCRIPT, { by: "press" });
+		if (hiding && wasMaximized.current && focused !== TRANSCRIPT)
+			setMainView({ maximized: false, sidebarWasCollapsed: mainView.sidebarWasCollapsed });
+		wasMaximized.current = hiding;
+	}, [hiding, focused, act, setMainView, mainView.sidebarWasCollapsed]);
 	const names = useReported<string>();
 	const found = useReported<TabShows>();
 	const host = useMemo((): TabHost => ({ kind: "session", session }), [session]);
@@ -197,7 +211,12 @@ export const SessionArea = memo(function SessionArea({
 	);
 	return (
 		<SessionTabsProvider value={tabs}>
-			<div className={styles.area} data-coding-area={focused} ref={area}>
+			<div
+				className={styles.area}
+				data-coding-area={focused}
+				data-coding-maximized={hiding ? "" : undefined}
+				ref={area}
+			>
 				{views.map(({ pane, view, entry }) => {
 					if (view.kind === "thing")
 						return (
@@ -233,8 +252,8 @@ export const SessionArea = memo(function SessionArea({
 						onChange={act.arrange}
 						onClose={act.close}
 						onFocus={act.focus}
-						panes={panes}
-						tree={grid.tree}
+						panes={hiding ? panes.filter((pane) => pane.pane === TRANSCRIPT) : panes}
+						tree={hiding ? (keepPanes(grid.tree, (pane) => pane === TRANSCRIPT) ?? grid.tree) : grid.tree}
 					/>
 				)}
 				{adding === undefined ? null : (

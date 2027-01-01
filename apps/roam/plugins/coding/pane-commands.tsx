@@ -28,6 +28,7 @@ import { messages } from "./messages.ts";
 import { codingPlugin } from "./plugin.ts";
 import type { RailThings } from "./rail-model.ts";
 import { THINGS_ICONS } from "./rail-things-icons.tsx";
+import { codingWeb } from "./web-plugin.ts";
 
 /** Show sidebar: the desktop's sidebar expanded, the phone's drawer opened. */
 export const ShowSidebar: Command = {
@@ -64,12 +65,42 @@ export const ShowAllThings: Command = {
 	icon: THINGS_ICONS.all,
 };
 
+/**
+ * Maximize the main view: the desktop sidebar collapsed and the session's side panes hidden, the stored area kept.
+ * Restore side panels puts both back. Ctrl+Shift+M (Cmd+Shift+M on a Mac): not a browser shortcut, and not a control
+ * key, so it reaches the command from a terminal. Cmd+B and Ctrl+B stay the browser's bookmarks, as Hide sidebar's
+ * missing default already says.
+ */
+export const MaximizeMain: Command = {
+	id: codingPlugin.id("maximize-main"),
+	title: messages.message("maximizeMain"),
+	keys: ["mod+shift+m"],
+};
+
+/** Restore side panels: the sidebar and the session's side panes as they were before Maximize. */
+export const RestoreMain: Command = {
+	id: codingPlugin.id("restore-main"),
+	title: messages.message("restoreMain"),
+	keys: ["mod+shift+m"],
+};
+
 /** Close side panel: a view beside the transcript closed. */
 export const CloseSidePanel: Command = {
 	id: codingPlugin.id("close-side-panel"),
 	title: messages.message("closeSidePanel"),
 	icon: CloseIcon,
 };
+
+/**
+ * Whether the main view is maximized, and whether the sidebar was collapsed before that: kept for the page's life,
+ * never stored, so a reload starts with the panels shown.
+ */
+/** What `MainViewSlot` holds. */
+export type MainView = { readonly maximized: boolean; readonly sidebarWasCollapsed: boolean };
+
+export const MainViewSlot = codingWeb.pageSlot<MainView>("main-view", {
+	initial: { maximized: false, sidebarWasCollapsed: false },
+});
 
 /** Declares the sidebar and side panel commands from the coding plugin's web facet. */
 export function paneCommands(self: FacetSelf): void {
@@ -79,6 +110,8 @@ export function paneCommands(self: FacetSelf): void {
 	command(self, ShowContent);
 	command(self, ShowAllThings);
 	command(self, CloseSidePanel);
+	command(self, MaximizeMain);
+	command(self, RestoreMain);
 }
 
 /**
@@ -96,6 +129,40 @@ export function SidebarCommands(props: {
 	const show = narrow ? (drawerOpen ? undefined : openDrawer) : collapsed ? () => setCollapsed(false) : undefined;
 	useCommand(ShowSidebar, show);
 	useCommand(HideSidebar, !narrow && !collapsed ? () => setCollapsed(true) : undefined);
+	return null;
+}
+
+/**
+ * The app frame's maximize commands, on a desktop only: Maximize while the main view is not, Restore while it is.
+ * Maximize collapses the sidebar and remembers whether it already was; Restore puts that choice back. The session
+ * area hides its side panes while the slot says maximized.
+ */
+export function MainViewCommands(props: {
+	readonly narrow: boolean;
+	readonly collapsed: boolean;
+	readonly setCollapsed: (collapsed: boolean) => void;
+	readonly mainView: MainView;
+	readonly setMainView: (view: MainView) => void;
+}) {
+	const { narrow, collapsed, setCollapsed, mainView, setMainView } = props;
+	useCommand(
+		MaximizeMain,
+		narrow || mainView.maximized
+			? undefined
+			: () => {
+					setMainView({ maximized: true, sidebarWasCollapsed: collapsed });
+					setCollapsed(true);
+				},
+	);
+	useCommand(
+		RestoreMain,
+		narrow || !mainView.maximized
+			? undefined
+			: () => {
+					// The app frame puts the sidebar back when the slot's maximize ends, the same path a side pane's focus takes.
+					setMainView({ maximized: false, sidebarWasCollapsed: mainView.sidebarWasCollapsed });
+				},
+	);
 	return null;
 }
 

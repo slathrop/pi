@@ -136,6 +136,8 @@ export const catalog = {
 		showSidebar: "사이드바 보기",
 		hideSidebar: "사이드바 숨기기",
 		closeSidePanel: "사이드 패널 닫기",
+		maximizeMain: "기본 보기 최대화",
+		restoreMain: "사이드 패널 복원",
 		hide: "여기서 비활성화",
 		show: "여기서 활성화",
 		share: "공유…",

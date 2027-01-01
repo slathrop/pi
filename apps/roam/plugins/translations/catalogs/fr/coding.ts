@@ -141,6 +141,8 @@ export const catalog = {
 		showSidebar: "Afficher la barre latérale",
 		hideSidebar: "Masquer la barre latérale",
 		closeSidePanel: "Fermer le panneau latéral",
+		maximizeMain: "Agrandir la vue principale",
+		restoreMain: "Rétablir les panneaux latéraux",
 		hide: "Désactiver ici",
 		show: "Activer ici",
 		share: "Partager…",

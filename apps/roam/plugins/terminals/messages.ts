@@ -25,6 +25,13 @@ export const messages = terminalsPlugin.messages({
 		newTerminal: "New terminal",
 		/** Open terminal, the command (`commands.ts`). */
 		openTerminal: "Open terminal",
+		focusTerminal: "Focus terminal",
+		nextTerminal: "Next terminal",
+		previousTerminal: "Previous terminal",
+		goToTerminal: "Go to terminal…",
+		closeTerminal: "Close terminal",
+		focusSessionInput: "Focus session input",
+		switchTerminalFocus: "Switch between terminal and session input",
 		/** The splitter between the terminal and the desktop's list of terminals. */
 		resizeList: "Resize the list of terminals",
 		/** New's tooltip: where the terminal opens ("This device · ~/webshop"). */
