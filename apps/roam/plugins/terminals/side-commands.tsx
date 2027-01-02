@@ -6,10 +6,11 @@
 // once the session's terminals are held, where it works is known and the person may use its machine there (a session
 // working nowhere, or a person who may only watch, gets no New terminal). Both open the pane as a person's open: the
 // address and the DOM's focus.
-// Focus, next, previous, go to and close act on the same list the pane shows, and open the pane when it is closed.
-// Close kills the shown terminal as its × does, and asks first while a program runs in it. Focus terminal puts the
-// DOM's focus in the shown terminal's field once the pane has drawn it. Focus session input puts it in the session's
-// composer. Switch moves between those two. A person who may only watch gets no Close, and Focus still shows the pane.
+// Focus, next, previous, go to, move and close act on the same list the pane shows, in the person's order, and open
+// the pane when it is closed. Close kills the shown terminal as its × does, and asks first while a program runs in it.
+// Focus terminal puts the DOM's focus in the shown terminal's field once the pane has drawn it. Focus session input
+// puts it in the session's composer. Switch moves between those two. A person who may only watch gets no Close, and
+// Focus still shows the pane.
 
 import {
 	CheckIcon,
@@ -29,6 +30,8 @@ import {
 	FocusSessionInput,
 	FocusTerminal,
 	GoToTerminal,
+	MoveTerminalDown,
+	MoveTerminalUp,
 	NewTerminal,
 	NextTerminal,
 	OpenTerminal,
@@ -36,6 +39,7 @@ import {
 	SwitchTerminalFocus,
 } from "./commands.ts";
 import type { TerminalId } from "./contract.ts";
+import { useOrderedTerminals } from "./list-order.ts";
 import { messages } from "./messages.ts";
 import { type TerminalRow, Terminals } from "./own.ts";
 import { DEFAULT_SIZE } from "./pane-controls.ts";
@@ -57,7 +61,9 @@ export function TerminalsCommands({ session, open }: SideCommandsProps<TerminalI
 	const where = useSessionWhere(session);
 	const machines = useMachines(session);
 	const terminals = held?.plain;
-	const rows = held?.data.terminals.rows ?? [];
+	const listed = held?.data.terminals.rows ?? [];
+	const order = useOrderedTerminals(session, listed);
+	const rows = order.rows;
 	const usable =
 		where.kind === "somewhere" &&
 		machines.kind === "ready" &&
@@ -84,15 +90,19 @@ export function TerminalsCommands({ session, open }: SideCommandsProps<TerminalI
 		open(terminal);
 	};
 	const focusShown = () => {
-		open(shownOf(rows)?.terminal);
+		open(shownOf(listed)?.terminal);
 		setFocusTick((tick) => tick + 1);
 	};
 	const step = (by: -1 | 1) => {
 		if (rows.length === 0) return;
-		const shown = shownOf(rows);
+		const shown = shownOf(listed);
 		const at = shown === undefined ? 0 : rows.findIndex((row) => row.terminal === shown.terminal);
 		const next = rows[(at + by + rows.length) % rows.length];
 		if (next !== undefined) show(next.terminal);
+	};
+	const shownAt = () => {
+		const shown = shownOf(listed);
+		return shown === undefined ? -1 : rows.findIndex((row) => row.terminal === shown.terminal);
 	};
 	useCommand(OpenTerminal, () => open());
 	useCommand(
@@ -106,7 +116,7 @@ export function TerminalsCommands({ session, open }: SideCommandsProps<TerminalI
 						open(terminal);
 					}),
 	);
-	useCommand(FocusTerminal, rows.length === 0 ? undefined : focusShown);
+	useCommand(FocusTerminal, listed.length === 0 ? undefined : focusShown);
 	useCommand(NextTerminal, rows.length < 2 ? undefined : () => step(1));
 	useCommand(PreviousTerminal, rows.length < 2 ? undefined : () => step(-1));
 	useCommand(
@@ -121,17 +131,35 @@ export function TerminalsCommands({ session, open }: SideCommandsProps<TerminalI
 	);
 	useCommand(
 		CloseTerminal,
-		terminals === undefined || !usable || shownOf(rows) === undefined
+		terminals === undefined || !usable || shownOf(listed) === undefined
 			? undefined
 			: () =>
 					action.run(async (ctx) => {
-						const row = shownOf(rows);
+						const row = shownOf(listed);
 						if (row === undefined) return;
 						const closed = await terminals.close({ terminal: row.terminal }, ctx);
 						if (closed.kind === "busy")
 							setBusy({ terminal: row.terminal, number: row.number, program: closed.program });
-						else showAfter(rows, row.terminal, open);
+						else showAfter(listed, row.terminal, open);
 					}),
+	);
+	useCommand(
+		MoveTerminalUp,
+		shownAt() > 0
+			? () => {
+					const shown = shownOf(listed);
+					if (shown !== undefined) order.move(shown.terminal, "up");
+				}
+			: undefined,
+	);
+	useCommand(
+		MoveTerminalDown,
+		shownAt() >= 0 && shownAt() < rows.length - 1
+			? () => {
+					const shown = shownOf(listed);
+					if (shown !== undefined) order.move(shown.terminal, "down");
+				}
+			: undefined,
 	);
 	useCommand(FocusSessionInput, () => {
 		focusSessionInput();
@@ -139,10 +167,10 @@ export function TerminalsCommands({ session, open }: SideCommandsProps<TerminalI
 	useCommand(SwitchTerminalFocus, () => {
 		const field = document.querySelector("[data-terminals-pane] [data-terminal-input]");
 		if (field !== null && document.activeElement === field) focusSessionInput();
-		else if (rows.length > 0) focusShown();
+		else if (listed.length > 0) focusShown();
 		else focusSessionInput();
 	});
-	const asked = busy === undefined ? undefined : rows.find((row) => row.terminal === busy.terminal);
+	const asked = busy === undefined ? undefined : listed.find((row) => row.terminal === busy.terminal);
 	return busy === undefined || asked === undefined || terminals === undefined ? null : (
 		<ConfirmSheet
 			act={t("killAct")}
@@ -150,7 +178,7 @@ export function TerminalsCommands({ session, open }: SideCommandsProps<TerminalI
 			onClose={() => setBusy(undefined)}
 			onConfirm={async (ctx) => {
 				await terminals.close({ terminal: asked.terminal, force: true }, ctx);
-				showAfter(rows, asked.terminal, open);
+				showAfter(listed, asked.terminal, open);
 			}}
 			text={busy.program === "" ? t("killUnknown") : t("killText", busy.program)}
 			title={t("killTitle", asked.number)}
@@ -159,10 +187,10 @@ export function TerminalsCommands({ session, open }: SideCommandsProps<TerminalI
 }
 
 /** The terminal the pane shows: the one its section names, else the newest running, else the newest. */
-function shownOf(rows: readonly TerminalRow[]): TerminalRow | undefined {
+function shownOf(listed: readonly TerminalRow[]): TerminalRow | undefined {
 	const named = document.querySelector("[data-terminals-pane]")?.getAttribute("data-terminals-shown");
-	const listed = named === null || named === undefined ? undefined : rows.find((row) => row.terminal === named);
-	return listed ?? rows.findLast((row) => row.run.kind === "running") ?? rows.at(-1);
+	const shown = named === null || named === undefined ? undefined : listed.find((row) => row.terminal === named);
+	return shown ?? listed.findLast((row) => row.run.kind === "running") ?? listed.at(-1);
 }
 
 /** Shows the terminal beside the one just closed, else the pane with none named. */

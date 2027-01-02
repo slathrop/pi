@@ -4,9 +4,17 @@
 // or marker it changed.
 
 import { FileTree, Text } from "@earendil-works/elanor-react";
-import { CloseIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
+import {
+	ArrowDownwardIcon,
+	ArrowUpwardIcon,
+	CloseIcon,
+	ContextMenu,
+	useMessages,
+	usePopup,
+} from "@earendil-works/pi-roam/v1/web";
 import { type CSSProperties, memo, useMemo, useRef } from "react";
 import type { TerminalId } from "./contract.ts";
+import type { TerminalMove } from "./list-order.ts";
 import { useListWidth } from "./list-width.ts";
 import { messages } from "./messages.ts";
 import { NewButton } from "./new-terminal.tsx";
@@ -22,6 +30,8 @@ export type TerminalListProps = {
 	readonly controls: PaneControls;
 	readonly rows: readonly TerminalRow[];
 	readonly shown: TerminalRow | undefined;
+	/** Moves a terminal one place in the list and keeps the order. */
+	readonly move: (terminal: TerminalId, direction: TerminalMove) => void;
 };
 
 /** What a list draws besides its props: each terminal's name and the terminals with news. */
@@ -38,7 +48,14 @@ export function TerminalList(props: TerminalListProps) {
 }
 
 /** The list and its splitter (see the file's head). */
-const ListView = memo(function ListView({ controls, rows, shown, names, unseen }: TerminalListProps & ListAnswers) {
+const ListView = memo(function ListView({
+	controls,
+	rows,
+	shown,
+	move,
+	names,
+	unseen,
+}: TerminalListProps & ListAnswers) {
 	const { t } = useMessages(messages);
 	const list = useRef<HTMLElement>(null);
 	const width = useListWidth(list);
@@ -85,6 +102,9 @@ const ListView = memo(function ListView({ controls, rows, shown, names, unseen }
 						{({ node: { row } }) => (
 							<TerminalListRow
 								controls={controls}
+								first={rows[0]?.terminal === row.terminal}
+								last={rows.at(-1)?.terminal === row.terminal}
+								move={move}
 								name={names.get(row.terminal)!}
 								row={row}
 								unseen={unseen.has(row.terminal)}
@@ -97,52 +117,87 @@ const ListView = memo(function ListView({ controls, rows, shown, names, unseen }
 	);
 });
 
-/** One terminal's row: its icon, its name, its marker, its × (for a person who may use its machine). */
+/** One terminal's row: its icon, its name, its marker, its × (for a person who may use its machine), its order menu. */
 const TerminalListRow = memo(function TerminalListRow({
 	controls,
 	row,
 	name,
 	unseen,
+	first,
+	last,
+	move,
 }: {
 	readonly controls: PaneControls;
 	readonly row: TerminalRow;
 	readonly name: string;
 	readonly unseen: boolean;
+	readonly first: boolean;
+	readonly last: boolean;
+	readonly move: (terminal: TerminalId, direction: TerminalMove) => void;
 }) {
 	const { t } = useMessages(messages);
+	const popup = usePopup();
 	return (
-		<FileTree.Item
-			className={styles.row}
-			data-terminals-ended={row.run.kind === "ended" ? "" : undefined}
-			data-terminals-item={row.terminal}
-			data-terminals-unseen={unseen ? "" : undefined}
-			onClick={() => controls.show(row.terminal)}
-		>
-			<FileTree.ItemIcon className={styles.rowIcon}>
-				<TerminalMarkIcon row={row} />
-			</FileTree.ItemIcon>
-			<FileTree.ItemLabel className={styles.rowLabel} title={name}>
-				{name}
-			</FileTree.ItemLabel>
-			{unseen ? <UnseenMarker label={t("unseen")} /> : null}
-			{accessTo(controls, row.location.machine) !== "use" ? null : (
-				<span className={styles.rowClose}>
-					<PaneButton
-						data={{ "data-terminals-kill": row.terminal }}
-						disabled={controls.pending}
-						label={row.run.kind === "ended" ? t("remove", row.number) : t("kill", row.number)}
-						onClick={(event) => {
-							// A press on the × is not one on its row: the row doesn't show its terminal for it.
-							event.stopPropagation();
-							controls.kill(row);
-						}}
-						// A key on the × is not one on its row either: the tree doesn't move or open for it.
-						onKeyDown={(event) => event.stopPropagation()}
-					>
-						<CloseIcon />
-					</PaneButton>
-				</span>
-			)}
-		</FileTree.Item>
+		<ContextMenu.Root popup={popup}>
+			<ContextMenu.Trigger
+				render={
+					<FileTree.Item
+						className={styles.row}
+						data-terminals-ended={row.run.kind === "ended" ? "" : undefined}
+						data-terminals-item={row.terminal}
+						data-terminals-unseen={unseen ? "" : undefined}
+						onClick={() => controls.show(row.terminal)}
+					/>
+				}
+			>
+				<FileTree.ItemIcon className={styles.rowIcon}>
+					<TerminalMarkIcon row={row} />
+				</FileTree.ItemIcon>
+				<FileTree.ItemLabel className={styles.rowLabel} title={name}>
+					{name}
+				</FileTree.ItemLabel>
+				{unseen ? <UnseenMarker label={t("unseen")} /> : null}
+				{accessTo(controls, row.location.machine) !== "use" ? null : (
+					<span className={styles.rowClose}>
+						<PaneButton
+							data={{ "data-terminals-kill": row.terminal }}
+							disabled={controls.pending}
+							label={row.run.kind === "ended" ? t("remove", row.number) : t("kill", row.number)}
+							onClick={(event) => {
+								// A press on the × is not one on its row: the row doesn't show its terminal for it.
+								event.stopPropagation();
+								controls.kill(row);
+							}}
+							// A key on the × is not one on its row either: the tree doesn't move or open for it.
+							onKeyDown={(event) => event.stopPropagation()}
+						>
+							<CloseIcon />
+						</PaneButton>
+					</span>
+				)}
+			</ContextMenu.Trigger>
+			<ContextMenu.Portal>
+				<ContextMenu.Positioner>
+					<ContextMenu.Popup data-terminals-menu={row.terminal}>
+						<ContextMenu.Item
+							data-terminals-move-up={row.terminal}
+							disabled={first}
+							icon={<ArrowUpwardIcon />}
+							onClick={() => move(row.terminal, "up")}
+						>
+							{t("moveTerminalUp")}
+						</ContextMenu.Item>
+						<ContextMenu.Item
+							data-terminals-move-down={row.terminal}
+							disabled={last}
+							icon={<ArrowDownwardIcon />}
+							onClick={() => move(row.terminal, "down")}
+						>
+							{t("moveTerminalDown")}
+						</ContextMenu.Item>
+					</ContextMenu.Popup>
+				</ContextMenu.Positioner>
+			</ContextMenu.Portal>
+		</ContextMenu.Root>
 	);
 });

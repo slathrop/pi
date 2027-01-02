@@ -25,6 +25,8 @@ export const catalog = {
 		previousTerminal: "上一個終端機",
 		goToTerminal: "前往終端機…",
 		closeTerminal: "關閉終端機",
+		moveTerminalUp: "上移終端機",
+		moveTerminalDown: "下移終端機",
 		focusSessionInput: "聚焦工作階段輸入",
 		switchTerminalFocus: "在終端機和工作階段輸入之間切換",
 		resizeList: "調整終端機清單大小",

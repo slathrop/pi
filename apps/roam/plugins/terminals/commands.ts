@@ -11,7 +11,14 @@
 // next attach.
 
 import { type FacetSelf, int, opt, type Schema } from "@earendil-works/pi-roam/v1";
-import { AddIcon, type Command, command, TerminalIcon } from "@earendil-works/pi-roam/v1/web";
+import {
+	AddIcon,
+	ArrowDownwardIcon,
+	ArrowUpwardIcon,
+	type Command,
+	command,
+	TerminalIcon,
+} from "@earendil-works/pi-roam/v1/web";
 import { messages } from "./messages.ts";
 import { terminalsPlugin } from "./plugin.ts";
 
@@ -68,8 +75,8 @@ export const PreviousTerminal: Command = {
 };
 
 /**
- * Go to terminal…: the nth in the pane's list (a key's args, 1 to 9). Ctrl+Shift+1 to 9, not Ctrl+1 to 9: those switch
- * the browser's own tabs, and Edge on Windows does not give them to the page.
+ * Go to terminal…: the nth in the pane's list, in the person's order (a key's args, 1 to 9). Ctrl+Shift+1 to 9, not
+ * Ctrl+1 to 9: those switch the browser's own tabs, and Edge on Windows does not give them to the page.
  */
 export const GoToTerminal: Command<number | undefined> = {
 	id: terminalsPlugin.id("go"),
@@ -87,6 +94,20 @@ export const CloseTerminal: Command = {
 	id: terminalsPlugin.id("close"),
 	title: messages.message("closeTerminal"),
 	keys: ["mod+shift+x"],
+};
+
+/** Move the shown terminal one place up in the pane's list. No default key: a person binds one, or uses the row's menu. */
+export const MoveTerminalUp: Command = {
+	id: terminalsPlugin.id("move-up"),
+	title: messages.message("moveTerminalUp"),
+	icon: ArrowUpwardIcon,
+};
+
+/** Move the shown terminal one place down in the pane's list. No default key. */
+export const MoveTerminalDown: Command = {
+	id: terminalsPlugin.id("move-down"),
+	title: messages.message("moveTerminalDown"),
+	icon: ArrowDownwardIcon,
 };
 
 /** Focus the session input. No default key: the toggle below is the one chord, and a person can bind this. */
@@ -115,6 +136,8 @@ export function terminalsCommands(self: FacetSelf): void {
 	command(self, PreviousTerminal);
 	command(self, GoToTerminal);
 	command(self, CloseTerminal);
+	command(self, MoveTerminalUp);
+	command(self, MoveTerminalDown);
 	command(self, FocusSessionInput);
 	command(self, SwitchTerminalFocus);
 }

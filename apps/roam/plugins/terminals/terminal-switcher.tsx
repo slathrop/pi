@@ -4,6 +4,8 @@
 
 import { Menu, ProjectSwitcher } from "@earendil-works/elanor-react";
 import {
+	ArrowDownwardIcon,
+	ArrowUpwardIcon,
 	CheckIcon,
 	CloseIcon,
 	KeyboardArrowDownIcon,
@@ -33,7 +35,14 @@ export function Switcher(props: SwitcherProps) {
 }
 
 /** The switcher's trigger and menu (see the file's head). */
-const SwitcherView = memo(function SwitcherView({ controls, rows, shown, names, unseen }: SwitcherProps & ListAnswers) {
+const SwitcherView = memo(function SwitcherView({
+	controls,
+	rows,
+	shown,
+	move,
+	names,
+	unseen,
+}: SwitcherProps & ListAnswers) {
 	const { t } = useMessages(messages);
 	const popup = usePopup();
 	return (
@@ -67,6 +76,22 @@ const SwitcherView = memo(function SwitcherView({ controls, rows, shown, names, 
 								/>
 							))}
 						</Menu.Group>
+						<Menu.Item
+							data-terminals-move-up={shown.terminal}
+							disabled={rows[0]?.terminal === shown.terminal}
+							icon={<ArrowUpwardIcon />}
+							onClick={() => move(shown.terminal, "up")}
+						>
+							{t("moveTerminalUp")}
+						</Menu.Item>
+						<Menu.Item
+							data-terminals-move-down={shown.terminal}
+							disabled={rows.at(-1)?.terminal === shown.terminal}
+							icon={<ArrowDownwardIcon />}
+							onClick={() => move(shown.terminal, "down")}
+						>
+							{t("moveTerminalDown")}
+						</Menu.Item>
 						{accessTo(controls, shown.location.machine) === "use" ? (
 							<Menu.Item
 								data-terminals-kill={shown.terminal}
