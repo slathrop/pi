@@ -24,6 +24,8 @@ export const catalog = {
 		previousTerminal: "Vorheriges Terminal",
 		goToTerminal: "Zu Terminal…",
 		closeTerminal: "Terminal schließen",
+		moveTerminalUp: "Terminal nach oben verschieben",
+		moveTerminalDown: "Terminal nach unten verschieben",
 		focusSessionInput: "Sitzungseingabe fokussieren",
 		switchTerminalFocus: "Zwischen Terminal und Sitzungseingabe wechseln",
 		resizeList: "Größe der Terminalliste ändern",

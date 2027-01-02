@@ -14,8 +14,8 @@ outlives the page, a plugin apply, a server restart and a dropped connection.
   their switches on; the kind's own `make`, `config` and `switch` in the same namespace.
 - **Terminal tools** (kind `pi.terminals.tools`) in a place's Settings under Agent tools: one switch per tool.
 - **Commands**: Open terminal, New terminal (Cmd+Shift+T, Ctrl+Shift+T off a Mac), Focus terminal, Next terminal,
-  Previous terminal, Go to terminal…, Close terminal, Focus session input, Switch between terminal and session input,
-  and Paste into terminal.
+  Previous terminal, Go to terminal…, Close terminal, Move terminal up, Move terminal down, Focus session input,
+  Switch between terminal and session input, and Paste into terminal.
 
 Terminals are no thing kind: they belong to their session, and who may use one follows the machine it runs on: a
 person with Use on it (Editor in the session) types into them, one with Read alone (a Viewer or Participant there)
@@ -60,14 +60,20 @@ A call that opens a terminal shows its card in the transcript, even inside a scr
 - **Keys** (Cmd on a Mac, Ctrl elsewhere; a person changes them in Keyboard shortcuts): Focus terminal is Ctrl+` off a
   Mac and Ctrl+` on a Mac (Cmd+` cycles windows there). Next and previous are Shift+] and Shift+[. Go to the nth
   terminal is Shift+1 to Shift+9, not 1 to 9 alone: those switch the browser's tabs, and Edge on Windows keeps them.
+  The nth is the nth in the list as you ordered it. Ctrl+Shift+2 and Ctrl+Shift+6 type the control characters `@` and
+  `^`, so a focused terminal keeps them for its program; those two reach Go to terminal when the focus is outside it.
   Close is Shift+X, not W: Ctrl+W and Ctrl+Shift+W close the browser's tab or window. Switch between the terminal and
-  the session input is Shift+.. None of these is a control key, so a shell, vim, tmux and readline keep Ctrl+C, Ctrl+R
-  and the rest. New terminal stays Cmd+Shift+T.
+  the session input is Shift+.. Except Go to 2 and 6 from a focused terminal, these keys are not control keys, so a
+  shell, vim, tmux and readline keep Ctrl+C, Ctrl+R and the rest. New terminal stays Cmd+Shift+T. Move terminal up and
+  Move terminal down have no default key: bind them in Keyboard shortcuts, or use the list.
 - **The Terminals pane** of a session (its "+" menu, or Open terminal): New opens a terminal where the session works
   (the footer says where); its menu, or "On another machine…", opens one on another machine you may use, in its home
   folder. The list (on a phone, the switcher at the top) marks the terminals the agent opened and those with output you
   haven't seen; × kills one (removes an ended one), asking first while a program runs in it. An ended terminal says its
-  exit code, with Start again here.
+  exit code, with Start again here. A row's context menu (on a phone, the switcher's menu) moves that terminal up or
+  down. The order is yours for this session on this device: it stays over a reload, a later sign-in in the same
+  browser, and a Roam restart. A new terminal appends at the end; a closed one leaves the list. Next, previous, Go to
+  terminal and the Go to terminal menu follow that order. Dragging a row is not in this slice.
 - **On a touch screen** a key row under the terminal gives Ctrl, Alt, Esc, Tab, the arrows and Paste.
 - **Watching only**: with Read alone on a terminal's machine (a session's Viewers and Participants) you see the
   session's terminals and the shown one live, its footer saying "Watching only"; there is no New, no ×, no Start again

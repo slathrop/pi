@@ -22,6 +22,7 @@ import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { memo, useRef } from "react";
 import type { TerminalId } from "./contract.ts";
 import { EmptyPane } from "./empty-pane.tsx";
+import { useOrderedTerminals } from "./list-order.ts";
 import { messages } from "./messages.ts";
 import { type TerminalRow, Terminals } from "./own.ts";
 import styles from "./pane.module.css";
@@ -107,7 +108,9 @@ const Pane = memo(function Pane({
 	const machines = machinesHold.kind === "ready" ? machinesHold.rows : undefined;
 	const narrow = useNarrowViewport();
 	const body = useRef<HTMLDivElement>(null);
+	const order = useOrderedTerminals(session, rows);
 	const named = route.value === undefined ? undefined : rows.find((row) => row.terminal === route.value);
+	// Newest running, from the server's order: the person's list order does not change which terminal a nameless route shows.
 	const shown = named ?? shownOf(rows);
 	const { controls, error, busy, answered } = usePaneControls({
 		session,
@@ -133,7 +136,9 @@ const Pane = memo(function Pane({
 			data-terminals-pane=""
 			data-terminals-shown={shown?.terminal}
 		>
-			{narrow && shown !== undefined ? <Switcher controls={controls} rows={rows} shown={shown} /> : null}
+			{narrow && shown !== undefined ? (
+				<Switcher controls={controls} move={order.move} rows={order.rows} shown={shown} />
+			) : null}
 			<div className={styles.work}>
 				<div className={styles.main}>
 					<ErrorLine text={error} />
@@ -157,7 +162,7 @@ const Pane = memo(function Pane({
 						)}
 					</div>
 				</div>
-				{narrow ? null : <TerminalList controls={controls} rows={rows} shown={shown} />}
+				{narrow ? null : <TerminalList controls={controls} move={order.move} rows={order.rows} shown={shown} />}
 			</div>
 			{shown === undefined ? (
 				<OpensFooter controls={controls} />

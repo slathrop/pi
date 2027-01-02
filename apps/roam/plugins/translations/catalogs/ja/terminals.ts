@@ -24,6 +24,8 @@ export const catalog = {
 		previousTerminal: "前のターミナル",
 		goToTerminal: "ターミナルへ移動…",
 		closeTerminal: "ターミナルを閉じる",
+		moveTerminalUp: "ターミナルを上へ移動",
+		moveTerminalDown: "ターミナルを下へ移動",
 		focusSessionInput: "セッション入力にフォーカス",
 		switchTerminalFocus: "ターミナルとセッション入力を切り替える",
 		resizeList: "ターミナル一覧のサイズを変更",

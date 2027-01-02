@@ -30,6 +30,8 @@ export const messages = terminalsPlugin.messages({
 		previousTerminal: "Previous terminal",
 		goToTerminal: "Go to terminal…",
 		closeTerminal: "Close terminal",
+		moveTerminalUp: "Move terminal up",
+		moveTerminalDown: "Move terminal down",
 		focusSessionInput: "Focus session input",
 		switchTerminalFocus: "Switch between terminal and session input",
 		/** The splitter between the terminal and the desktop's list of terminals. */

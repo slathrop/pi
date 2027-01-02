@@ -25,6 +25,8 @@ export const catalog = {
 		previousTerminal: "上一个终端",
 		goToTerminal: "转到终端…",
 		closeTerminal: "关闭终端",
+		moveTerminalUp: "上移终端",
+		moveTerminalDown: "下移终端",
 		focusSessionInput: "聚焦会话输入",
 		switchTerminalFocus: "在终端和会话输入之间切换",
 		resizeList: "调整终端列表大小",

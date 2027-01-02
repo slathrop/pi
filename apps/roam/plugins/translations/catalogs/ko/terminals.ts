@@ -24,6 +24,8 @@ export const catalog = {
 		previousTerminal: "이전 터미널",
 		goToTerminal: "터미널로 이동…",
 		closeTerminal: "터미널 닫기",
+		moveTerminalUp: "터미널 위로 이동",
+		moveTerminalDown: "터미널 아래로 이동",
 		focusSessionInput: "세션 입력에 포커스",
 		switchTerminalFocus: "터미널과 세션 입력 전환",
 		resizeList: "터미널 목록 크기 조절",
